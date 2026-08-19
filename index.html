@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RMB 50% Uptime Test</title>
+    <style>
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: Arial, sans-serif;
+            background: #111;
+            color: #fff;
+            text-align: center;
+            user-select: none;
+        }
+
+        #status {
+            font-size: 2rem;
+        }
+
+        #result {
+            font-size: 3rem;
+            margin-top: 20px;
+            font-weight: bold;
+        }
+
+        .hint {
+            margin-top: 15px;
+            color: #aaa;
+            font-size: 1rem;
+        }
+    </style>
+</head>
+<body>
+
+<div>
+    <div id="status">Right-click anywhere to start</div>
+    <div id="result"></div>
+    <div class="hint">Test duration: 5 seconds. Refresh the page to run again.</div>
+</div>
+
+<script>
+    const TEST_DURATION = 5000;
+
+    let testing = false;
+    let rightButtonDown = false;
+    let testStart = 0;
+    let heldTime = 0;
+    let lastChangeTime = 0;
+    let timer = null;
+
+    const status = document.getElementById("status");
+    const result = document.getElementById("result");
+
+    // Prevent the browser context menu from appearing.
+    document.addEventListener("contextmenu", (event) => {
+        event.preventDefault();
+    });
+
+    document.addEventListener("mousedown", (event) => {
+        if (event.button !== 2) return;
+
+        // First RMB press starts the test.
+        if (!testing) {
+            testing = true;
+            testStart = performance.now();
+            lastChangeTime = testStart;
+            heldTime = 0;
+            rightButtonDown = true;
+
+            status.textContent = "Testing...";
+
+            timer = setTimeout(finishTest, TEST_DURATION);
+            return;
+        }
+
+        // RMB transitioned from up -> down.
+        if (!rightButtonDown) {
+            const now = performance.now();
+
+            // Account for the previous UP period.
+            lastChangeTime = now;
+            rightButtonDown = true;
+        }
+    });
+
+    document.addEventListener("mouseup", (event) => {
+        if (event.button !== 2 || !testing || !rightButtonDown) return;
+
+        const now = performance.now();
+
+        // Add the period during which RMB was held.
+        heldTime += now - lastChangeTime;
+
+        rightButtonDown = false;
+        lastChangeTime = now;
+    });
+
+    function finishTest() {
+        if (!testing) return;
+
+        const now = performance.now();
+
+        // If RMB is still down when the 5 seconds ends,
+        // count the remaining held time.
+        if (rightButtonDown) {
+            heldTime += now - lastChangeTime;
+            rightButtonDown = false;
+        }
+
+        const actualTestTime = now - testStart;
+        const percentage = (heldTime / actualTestTime) * 100;
+
+        testing = false;
+
+        status.textContent = "Test complete";
+        result.textContent = `${percentage.toFixed(2)}% RMB held`;
+
+        clearTimeout(timer);
+    }
+</script>
+
+</body>
+</html>
